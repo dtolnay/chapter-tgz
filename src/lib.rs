@@ -1,10 +1,12 @@
 mod count;
 mod decode;
 mod encode;
+mod refmut;
 
 use crate::count::Count;
 use crate::decode::{decode_from_end, decode_from_start};
 use crate::encode::encode;
+use crate::refmut::RefMut;
 use flate2::Crc;
 use flate2::read::{DeflateDecoder, GzDecoder};
 use flate2::write::DeflateEncoder;
@@ -50,9 +52,9 @@ pub struct ChapterReader<'a, R> {
 }
 
 enum ChapterReaderImpl<'a, R> {
-    SeekTo(Range<u64>, &'a mut R),
-    Smart(DeflateDecoder<Take<&'a mut R>>),
-    Dumb(GzDecoder<&'a mut R>),
+    SeekTo(Range<u64>, RefMut<'a, R>),
+    Smart(DeflateDecoder<Take<RefMut<'a, R>>>),
+    Dumb(GzDecoder<RefMut<'a, R>>),
     Failed(ErrorKind),
 }
 
@@ -321,7 +323,7 @@ where
             }
             self.chapter = 1;
             Some(tar::Archive::new(ChapterReader {
-                imp: ChapterReaderImpl::Dumb(GzDecoder::new(&mut self.data)),
+                imp: ChapterReaderImpl::Dumb(GzDecoder::new(RefMut::Borrowed(&mut self.data))),
             }))
         } else {
             if self.chapter == self.boundaries.len() as u32 - 1 {
@@ -332,7 +334,7 @@ where
             let end = self.boundaries[index as usize + 1];
             self.chapter += 1;
             Some(tar::Archive::new(ChapterReader {
-                imp: ChapterReaderImpl::SeekTo(begin..end, &mut self.data),
+                imp: ChapterReaderImpl::SeekTo(begin..end, RefMut::Borrowed(&mut self.data)),
             }))
         }
     }
@@ -358,7 +360,7 @@ where
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match &mut self.imp {
             imp @ ChapterReaderImpl::SeekTo(..) => {
-                let ChapterReaderImpl::SeekTo(range, data) =
+                let ChapterReaderImpl::SeekTo(range, mut data) =
                     mem::replace(imp, ChapterReaderImpl::Failed(ErrorKind::Other))
                 else {
                     unreachable!()
