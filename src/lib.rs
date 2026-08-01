@@ -358,13 +358,13 @@ where
         let data = self.data.independent_clone()?;
         if self.boundaries[0] == 0 {
             Ok(tar::Archive::new(ChapterReader {
-                imp: ChapterReaderImpl::Dumb(GzDecoder::new(RefMut::Owned(data))),
+                imp: ChapterReaderImpl::Dumb(GzDecoder::new(RefMut::Owned(Box::new(data)))),
             }))
         } else {
             let begin = self.boundaries[i as usize];
             let end = self.boundaries[i as usize + 1];
             Ok(tar::Archive::new(ChapterReader {
-                imp: ChapterReaderImpl::SeekTo(begin..end, RefMut::Owned(data)),
+                imp: ChapterReaderImpl::SeekTo(begin..end, RefMut::Owned(Box::new(data))),
             }))
         }
     }

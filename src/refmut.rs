@@ -2,7 +2,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 
 pub(crate) enum RefMut<'a, R> {
     Borrowed(&'a mut R),
-    Owned(R),
+    Owned(Box<R>),
 }
 
 impl<'a, R> Read for RefMut<'a, R>
