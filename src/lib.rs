@@ -3,11 +3,12 @@ mod decode;
 mod encode;
 
 use crate::count::Count;
+use crate::decode::{decode_from_end, decode_from_start};
 use crate::encode::encode;
 use flate2::Compression;
 use flate2::Crc;
 use flate2::write::DeflateEncoder;
-use std::io::{self, Error, ErrorKind, Write};
+use std::io::{self, Error, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::mem;
 
 pub struct TgzWriter<W: Write> {
@@ -30,6 +31,11 @@ pub struct ChapterWriter<'a, W: Write> {
     tgz: &'a mut TgzWriter<W>,
     index: u32,
     deferred_termination_sections: bool,
+}
+
+pub struct TgzReader<R> {
+    data: R,
+    boundaries: Vec<u64>,
 }
 
 static GZIP_HEADER: [u8; 10] = [
@@ -221,5 +227,63 @@ where
             TgzWriterState::Finished(_) => unreachable!(),
             TgzWriterState::Failed(kind) => Err(Error::new(*kind, "TgzWriter error")),
         }
+    }
+}
+
+impl<R> TgzReader<R>
+where
+    R: Read + Seek,
+{
+    pub fn open(mut read: R) -> io::Result<Self> {
+        let start = read.stream_position()?;
+
+        let mut prefix_buf = [0u8; GZIP_HEADER.len()];
+        let mut payload_buf = [0u8; encode::MAX_BYTES_FINAL];
+        let mut boundaries = Vec::new();
+
+        if read.read_exact(&mut prefix_buf).is_ok()
+            && prefix_buf == GZIP_HEADER
+            && let Ok(seek) = read.seek(SeekFrom::End(-(encode::MAX_BYTES_FINAL as i64 + 4)))
+            && read.read_exact(&mut payload_buf).is_ok()
+            && let Some((payload_start, mut payload)) = decode_from_end(&payload_buf)
+            && {
+                let mut boundary = seek.strict_add(payload_start as u64);
+                boundaries.push(boundary);
+                loop {
+                    let Some(prev) = boundary.checked_sub(payload) else {
+                        break false;
+                    };
+                    boundaries.push(prev);
+                    if prev == start.strict_add(GZIP_HEADER.len() as u64) {
+                        break true;
+                    }
+                    if read.seek(SeekFrom::Start(prev)).is_ok()
+                        && read
+                            .read_exact(&mut payload_buf[..encode::MAX_BYTES_NONFINAL])
+                            .is_ok()
+                        && let Some(prev_payload) = decode_from_start(&payload_buf)
+                    {
+                        boundary = prev;
+                        payload = prev_payload;
+                    } else {
+                        break false;
+                    }
+                }
+            }
+            && u32::try_from(boundaries.len()).is_ok()
+        {
+            boundaries.reverse();
+        } else {
+            let end = read.seek(SeekFrom::End(0))?;
+            boundaries.clear();
+            boundaries.push(0);
+            boundaries.push(end.saturating_sub(start));
+            read.seek(SeekFrom::Start(start))?;
+        }
+
+        Ok(TgzReader {
+            data: read,
+            boundaries,
+        })
     }
 }

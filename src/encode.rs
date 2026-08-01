@@ -1,6 +1,7 @@
 use crate::decode;
 
 pub(crate) const MAX_BYTES_FINAL: usize = 28;
+pub(crate) const MAX_BYTES_NONFINAL: usize = 23;
 
 pub(crate) struct Bits {
     bitpos: u8,
