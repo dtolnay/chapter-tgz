@@ -306,6 +306,10 @@ where
         })
     }
 
+    pub fn chapters(&self) -> u32 {
+        self.boundaries.len() as u32 - 1
+    }
+
     pub fn next_chapter(&mut self) -> Option<tar::Archive<ChapterReader<'_, R>>> {
         if self.boundaries[0] == 0 {
             if self.chapter != 0 {
