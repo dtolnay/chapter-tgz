@@ -5,13 +5,17 @@ mod encode;
 use crate::count::Count;
 use crate::decode::{decode_from_end, decode_from_start};
 use crate::encode::encode;
-use flate2::Compression;
 use flate2::Crc;
 use flate2::read::{DeflateDecoder, GzDecoder};
 use flate2::write::DeflateEncoder;
 use std::io::{self, Error, ErrorKind, Read, Seek, SeekFrom, Take, Write};
 use std::mem;
 use std::ops::Range;
+
+pub extern crate tar;
+
+#[doc(no_inline)]
+pub use flate2::Compression;
 
 pub struct TgzWriter<W: Write> {
     state: TgzWriterState<W>,
