@@ -97,6 +97,10 @@ where
         })
     }
 
+    pub fn chapters(&self) -> u32 {
+        self.chapters
+    }
+
     pub fn finish(&mut self) -> io::Result<()> {
         if let TgzWriterState::Finished(_) = self.state {
             panic!("TgzWriter got finished twice");
