@@ -6,3 +6,6 @@ edition = "2024"
 [dependencies]
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
+
+[dev-dependencies]
+anyhow = "1"
