@@ -332,6 +332,12 @@ where
             }))
         }
     }
+
+    pub fn jump_to_chapter(&mut self, i: u32) -> tar::Archive<ChapterReader<'_, R>> {
+        assert!(i < self.chapters());
+        self.chapter = i;
+        self.next_chapter().unwrap()
+    }
 }
 
 impl<'a, R> Read for ChapterReader<'a, R>
