@@ -1,6 +1,7 @@
 mod count;
 mod decode;
 mod encode;
+mod independent;
 mod refmut;
 
 use crate::count::Count;
@@ -16,6 +17,7 @@ use std::ops::Range;
 
 pub extern crate tar;
 
+pub use crate::independent::IndependentRead;
 #[doc(no_inline)]
 pub use flate2::Compression;
 
@@ -343,6 +345,28 @@ where
         assert!(i < self.chapters());
         self.chapter = i;
         self.next_chapter().unwrap()
+    }
+
+    pub fn independent_read_chapter(
+        &self,
+        i: u32,
+    ) -> io::Result<tar::Archive<ChapterReader<'static, R>>>
+    where
+        R: IndependentRead,
+    {
+        assert!(i < self.chapters());
+        let data = self.data.independent_clone()?;
+        if self.boundaries[0] == 0 {
+            Ok(tar::Archive::new(ChapterReader {
+                imp: ChapterReaderImpl::Dumb(GzDecoder::new(RefMut::Owned(data))),
+            }))
+        } else {
+            let begin = self.boundaries[i as usize];
+            let end = self.boundaries[i as usize + 1];
+            Ok(tar::Archive::new(ChapterReader {
+                imp: ChapterReaderImpl::SeekTo(begin..end, RefMut::Owned(data)),
+            }))
+        }
     }
 
     pub fn compressed_size_of_chapter(&self, i: u32) -> u64 {
