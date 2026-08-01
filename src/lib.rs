@@ -7,9 +7,11 @@ use crate::decode::{decode_from_end, decode_from_start};
 use crate::encode::encode;
 use flate2::Compression;
 use flate2::Crc;
+use flate2::read::{DeflateDecoder, GzDecoder};
 use flate2::write::DeflateEncoder;
-use std::io::{self, Error, ErrorKind, Read, Seek, SeekFrom, Write};
+use std::io::{self, Error, ErrorKind, Read, Seek, SeekFrom, Take, Write};
 use std::mem;
+use std::ops::Range;
 
 pub struct TgzWriter<W: Write> {
     state: TgzWriterState<W>,
@@ -36,6 +38,18 @@ pub struct ChapterWriter<'a, W: Write> {
 pub struct TgzReader<R> {
     data: R,
     boundaries: Vec<u64>,
+    chapter: u32,
+}
+
+pub struct ChapterReader<'a, R> {
+    imp: ChapterReaderImpl<'a, R>,
+}
+
+enum ChapterReaderImpl<'a, R> {
+    SeekTo(Range<u64>, &'a mut R),
+    Smart(DeflateDecoder<Take<&'a mut R>>),
+    Dumb(GzDecoder<&'a mut R>),
+    Failed(ErrorKind),
 }
 
 static GZIP_HEADER: [u8; 10] = [
@@ -284,6 +298,55 @@ where
         Ok(TgzReader {
             data: read,
             boundaries,
+            chapter: 0,
         })
+    }
+
+    pub fn next_chapter(&mut self) -> Option<tar::Archive<ChapterReader<'_, R>>> {
+        if self.boundaries[0] == 0 {
+            if self.chapter != 0 {
+                return None;
+            }
+            self.chapter = 1;
+            Some(tar::Archive::new(ChapterReader {
+                imp: ChapterReaderImpl::Dumb(GzDecoder::new(&mut self.data)),
+            }))
+        } else {
+            if self.chapter == self.boundaries.len() as u32 - 1 {
+                return None;
+            }
+            let index = self.chapter;
+            let begin = self.boundaries[index as usize];
+            let end = self.boundaries[index as usize + 1];
+            self.chapter += 1;
+            Some(tar::Archive::new(ChapterReader {
+                imp: ChapterReaderImpl::SeekTo(begin..end, &mut self.data),
+            }))
+        }
+    }
+}
+
+impl<'a, R> Read for ChapterReader<'a, R>
+where
+    R: Read + Seek,
+{
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match &mut self.imp {
+            imp @ ChapterReaderImpl::SeekTo(..) => {
+                let ChapterReaderImpl::SeekTo(range, data) =
+                    mem::replace(imp, ChapterReaderImpl::Failed(ErrorKind::Other))
+                else {
+                    unreachable!()
+                };
+                data.seek(SeekFrom::Start(range.start))?;
+                let mut decoder = DeflateDecoder::new(data.take(range.end - range.start));
+                let result = decoder.read(buf);
+                *imp = ChapterReaderImpl::Smart(decoder);
+                result
+            }
+            ChapterReaderImpl::Smart(data) => data.read(buf),
+            ChapterReaderImpl::Dumb(gz) => gz.read(buf),
+            ChapterReaderImpl::Failed(kind) => Err(Error::new(*kind, "TgzReader error")),
+        }
     }
 }
