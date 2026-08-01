@@ -164,7 +164,7 @@ where
     }
 
     fn do_finish(&mut self) -> io::Result<()> {
-        while self.boundaries_written <= self.chapters {
+        while self.boundaries_written < self.chapters {
             self.write_boundary()?;
         }
 
