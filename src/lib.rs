@@ -338,6 +338,13 @@ where
         self.chapter = i;
         self.next_chapter().unwrap()
     }
+
+    pub fn compressed_size_of_chapter(&self, i: u32) -> u64 {
+        assert!(i < self.chapters());
+        let begin = self.boundaries[i as usize];
+        let end = self.boundaries[i as usize + 1];
+        end - begin
+    }
 }
 
 impl<'a, R> Read for ChapterReader<'a, R>
