@@ -1,3 +1,5 @@
+use crate::decode;
+
 pub(crate) const MAX_BYTES_FINAL: usize = 28;
 
 pub(crate) struct Bits {
@@ -124,6 +126,8 @@ pub(crate) fn encode(bfinal: bool, payload: u64) -> Bits {
 
     // End of block (symbol 256)
     push!(bits, 0);
+
+    assert!(bits.as_slice().starts_with(&decode::prefix(bfinal)));
 
     // Pad to a multiple of 8 bits
     if !bfinal {
