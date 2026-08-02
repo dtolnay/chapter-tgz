@@ -148,7 +148,7 @@ where
     }
 
     fn do_finish(&mut self) -> Result<()> {
-        while self.boundaries_written < self.chapters {
+        while self.boundaries_written == 0 || self.boundaries_written < self.chapters {
             self.write_boundary()?;
         }
 
@@ -159,7 +159,10 @@ where
                 self.crc.update(&TAR_TERMINATION_SECTIONS);
                 let writer = out.flush_finish()?;
                 let bfinal = true;
-                let payload = writer.position().strict_sub(self.last_boundary);
+                let mut payload = writer.position().strict_sub(self.last_boundary);
+                if self.chapters == 0 {
+                    payload += GZIP_HEADER.len() as u64;
+                }
                 let boundary = encode(bfinal, payload);
                 let mut writer = writer.into_inner();
                 writer.write_all(boundary.as_slice())?;
@@ -273,6 +276,9 @@ where
                     let Some(prev) = boundary.checked_sub(payload) else {
                         break false;
                     };
+                    if prev == start {
+                        break true;
+                    }
                     boundaries.push(prev);
                     if prev == start.strict_add(GZIP_HEADER.len() as u64) {
                         break true;
