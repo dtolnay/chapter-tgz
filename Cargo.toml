@@ -1,7 +1,12 @@
 [package]
 name = "chapter-tgz"
 version = "0.0.0"
+authors = ["David Tolnay <dtolnay@gmail.com>"]
+description = "Specially crafted .tar.gz with embedded chapter boundary information"
+documentation = "https://docs.rs/chapter-tgz"
 edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dtolnay/chapter-tgz"
 rust-version = "1.91"
 
 [dependencies]
