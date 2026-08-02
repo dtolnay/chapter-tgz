@@ -12,18 +12,19 @@ mod count;
 mod decode;
 mod encode;
 mod independent;
+pub mod io;
 mod refmut;
 
 use crate::count::Count;
 use crate::decode::{decode_from_end, decode_from_start};
 use crate::encode::encode;
+use crate::io::{ChapterReader, ChapterReaderImpl, ChapterWriter};
 use crate::refmut::RefMut;
 use flate2::Crc;
 use flate2::read::{DeflateDecoder, GzDecoder};
 use flate2::write::DeflateEncoder;
-use std::io::{Error, ErrorKind, Read, Result, Seek, SeekFrom, Take, Write};
+use std::io::{Error, ErrorKind, Read, Result, Seek, SeekFrom, Write};
 use std::mem;
-use std::ops::Range;
 
 pub extern crate tar;
 
@@ -47,27 +48,10 @@ enum TgzWriterState<W: Write> {
     Failed(ErrorKind),
 }
 
-pub struct ChapterWriter<'a, W: Write> {
-    tgz: &'a mut TgzWriter<W>,
-    index: u32,
-    deferred_termination_sections: bool,
-}
-
 pub struct TgzReader<R> {
     data: R,
     boundaries: Vec<u64>,
     chapter: u32,
-}
-
-pub struct ChapterReader<'a, R> {
-    imp: ChapterReaderImpl<'a, R>,
-}
-
-enum ChapterReaderImpl<'a, R> {
-    SeekTo(Range<u64>, RefMut<'a, R>),
-    Smart(DeflateDecoder<Take<RefMut<'a, R>>>),
-    Dumb(GzDecoder<RefMut<'a, R>>),
-    Failed(ErrorKind),
 }
 
 static GZIP_HEADER: [u8; 10] = [
