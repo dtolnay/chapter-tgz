@@ -21,7 +21,7 @@ use crate::refmut::RefMut;
 use flate2::Crc;
 use flate2::read::{DeflateDecoder, GzDecoder};
 use flate2::write::DeflateEncoder;
-use std::io::{self, Error, ErrorKind, Read, Seek, SeekFrom, Take, Write};
+use std::io::{Error, ErrorKind, Read, Result, Seek, SeekFrom, Take, Write};
 use std::mem;
 use std::ops::Range;
 
@@ -119,7 +119,7 @@ where
         self.chapters
     }
 
-    pub fn finish(&mut self) -> io::Result<()> {
+    pub fn finish(&mut self) -> Result<()> {
         if let TgzWriterState::Finished(_) = self.state {
             panic!("TgzWriter got finished twice");
         }
@@ -128,7 +128,7 @@ where
         Ok(())
     }
 
-    pub fn into_inner(mut self) -> io::Result<W> {
+    pub fn into_inner(mut self) -> Result<W> {
         self.do_finish()?;
         let TgzWriterState::Finished(writer) =
             mem::replace(&mut self.state, TgzWriterState::Failed(ErrorKind::Other))
@@ -138,7 +138,7 @@ where
         Ok(writer)
     }
 
-    fn write_boundary(&mut self) -> io::Result<()> {
+    fn write_boundary(&mut self) -> Result<()> {
         match mem::replace(&mut self.state, TgzWriterState::Failed(ErrorKind::Other)) {
             TgzWriterState::Empty(mut writer) => {
                 writer.write_all(&GZIP_HEADER)?;
@@ -163,7 +163,7 @@ where
         }
     }
 
-    fn do_finish(&mut self) -> io::Result<()> {
+    fn do_finish(&mut self) -> Result<()> {
         while self.boundaries_written < self.chapters {
             self.write_boundary()?;
         }
@@ -209,7 +209,7 @@ impl<'a, W> Write for ChapterWriter<'a, W>
 where
     W: Write,
 {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+    fn write(&mut self, buf: &[u8]) -> Result<usize> {
         if buf.is_empty() {
             return Ok(0);
         }
@@ -256,7 +256,7 @@ where
         Ok(n)
     }
 
-    fn flush(&mut self) -> io::Result<()> {
+    fn flush(&mut self) -> Result<()> {
         match &mut self.tgz.state {
             TgzWriterState::Empty(_) => Ok(()),
             TgzWriterState::Chapter(out) => out.flush(),
@@ -270,7 +270,7 @@ impl<R> TgzReader<R>
 where
     R: Read + Seek,
 {
-    pub fn open(mut read: R) -> io::Result<Self> {
+    pub fn open(mut read: R) -> Result<Self> {
         let start = read.stream_position()?;
 
         let mut prefix_buf = [0u8; GZIP_HEADER.len()];
@@ -357,10 +357,7 @@ where
         self.next_chapter().unwrap()
     }
 
-    pub fn independent_read_chapter<'a>(
-        &self,
-        i: u32,
-    ) -> io::Result<tar::Archive<ChapterReader<'a, R>>>
+    pub fn independent_read_chapter<'a>(&self, i: u32) -> Result<tar::Archive<ChapterReader<'a, R>>>
     where
         R: IndependentRead + 'a,
     {
@@ -391,7 +388,7 @@ impl<'a, R> Read for ChapterReader<'a, R>
 where
     R: Read + Seek,
 {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize> {
         match &mut self.imp {
             imp @ ChapterReaderImpl::SeekTo(..) => {
                 let ChapterReaderImpl::SeekTo(range, mut data) =

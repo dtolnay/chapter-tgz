@@ -1,14 +1,14 @@
-use std::io::{self, Cursor, Read, Seek};
+use std::io::{Cursor, Read, Result, Seek};
 
 pub trait IndependentRead: Read + Seek + Sized {
-    fn independent_clone(&self) -> io::Result<Self>;
+    fn independent_clone(&self) -> Result<Self>;
 }
 
 impl<T> IndependentRead for Cursor<T>
 where
     T: AsRef<[u8]> + Clone,
 {
-    fn independent_clone(&self) -> io::Result<Self> {
+    fn independent_clone(&self) -> Result<Self> {
         Ok(self.clone())
     }
 }

@@ -1,4 +1,4 @@
-use std::io::{self, Write};
+use std::io::{Result, Write};
 
 pub(crate) struct Count<W> {
     out: W,
@@ -20,13 +20,13 @@ impl<W> Count<W> {
 }
 
 impl<W: Write> Write for Count<W> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+    fn write(&mut self, buf: &[u8]) -> Result<usize> {
         let n = self.out.write(buf)?;
         self.written = self.written.strict_add(u64::try_from(n).unwrap());
         Ok(n)
     }
 
-    fn flush(&mut self) -> io::Result<()> {
+    fn flush(&mut self) -> Result<()> {
         self.out.flush()
     }
 }
