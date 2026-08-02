@@ -17,3 +17,6 @@ tar = { version = "0.4", default-features = false }
 anyhow = "1"
 indicatif = "0.18"
 rand = "0.10"
+
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
