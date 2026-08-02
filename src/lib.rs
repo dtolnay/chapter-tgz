@@ -84,6 +84,7 @@ where
         }
     }
 
+    #[track_caller]
     pub fn create_chapter(&mut self) -> tar::Builder<ChapterWriter<'_, W>> {
         if let TgzWriterState::Finished(_) = self.state {
             panic!("called create_chapter on a TgzWriter that is already finished");
@@ -103,6 +104,7 @@ where
         self.chapters
     }
 
+    #[track_caller]
     pub fn finish(&mut self) -> Result<()> {
         if let TgzWriterState::Finished(_) = self.state {
             panic!("TgzWriter got finished twice");
@@ -341,12 +343,14 @@ where
         }
     }
 
+    #[track_caller]
     pub fn jump_to_chapter(&mut self, i: u32) -> tar::Archive<ChapterReader<'_, R>> {
         assert!(i < self.chapters());
         self.chapter = i;
         self.next_chapter().unwrap()
     }
 
+    #[track_caller]
     pub fn independent_read_chapter<'a>(&self, i: u32) -> Result<tar::Archive<ChapterReader<'a, R>>>
     where
         R: IndependentRead + 'a,
@@ -366,6 +370,7 @@ where
         }
     }
 
+    #[track_caller]
     pub fn compressed_size_of_chapter(&self, i: u32) -> u64 {
         assert!(i < self.chapters());
         let begin = self.boundaries[i as usize];
