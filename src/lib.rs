@@ -357,12 +357,12 @@ where
         self.next_chapter().unwrap()
     }
 
-    pub fn independent_read_chapter(
+    pub fn independent_read_chapter<'a>(
         &self,
         i: u32,
-    ) -> io::Result<tar::Archive<ChapterReader<'static, R>>>
+    ) -> io::Result<tar::Archive<ChapterReader<'a, R>>>
     where
-        R: IndependentRead,
+        R: IndependentRead + 'a,
     {
         assert!(i < self.chapters());
         let data = self.data.independent_clone()?;

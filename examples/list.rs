@@ -26,11 +26,11 @@ fn do_main(path: &Path) -> Result<()> {
     let mut tgz = TgzReader::open(file)?;
     let mut i = 0;
     while let Some(mut chapter) = tgz.next_chapter() {
-        eprintln!("Chapter {i}:");
+        println!("Chapter {i}:");
         for entry in chapter.entries()? {
             let entry = entry?;
             let path = entry.path()?;
-            eprintln!("  {}", path.display());
+            println!("  {}", path.display());
         }
         i += 1;
     }
