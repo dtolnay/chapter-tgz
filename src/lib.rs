@@ -255,6 +255,7 @@ where
                 writer.write_all(boundary.as_slice())?;
                 writer.write_all(&self.crc.sum().to_le_bytes())?;
                 writer.write_all(&self.crc.amount().to_le_bytes())?;
+                writer.flush()?;
                 self.state = TgzWriterState::Finished(writer);
                 Ok(())
             }
