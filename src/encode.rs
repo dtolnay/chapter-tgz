@@ -120,10 +120,10 @@ pub(crate) fn encode(bfinal: bool, payload: u64) -> Bits {
         }
     }
 
-    push!(bits, 01); // len=8 for symbol=256
+    push!(bits, 01); // len=1 for symbol=256
 
     // Code lengths for the distance alphabet
-    push!(bits, 01); // len=8 for distance=1
+    push!(bits, 01); // len=1 for distance=1
 
     // End of block (symbol 256)
     push!(bits, 0);
